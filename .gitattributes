@@ -1,0 +1,6 @@
+# Git сам приводить кінці рядків до потрібного вигляду; прибирає попередження LF/CRLF.
+* text=auto
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.jar binary

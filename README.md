@@ -16,7 +16,7 @@
 
 ## Технології
 
-- Java 25, Maven
+- Java 21 (LTS), Maven
 - JavaFX (графічний інтерфейс)
 - SQLite (локальна база даних)
 - jpackage + Inno Setup (інсталятор)
