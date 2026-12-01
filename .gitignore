@@ -1,0 +1,26 @@
+# Maven
+target/
+
+# Скомпільовані файли
+*.class
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# Локальні дані монітора (база даних і логи не потрапляють у репозиторій)
+*.db
+*.db-wal
+*.db-shm
+*.log
+logs/
+
+# Результати збирання інсталятора
+dist/
+installer/Output/
+
+# Службові файли ОС
+Thumbs.db
+desktop.ini
+.DS_Store
