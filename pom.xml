@@ -23,6 +23,10 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <javafx.version>21.0.6</javafx.version>
         <junit.version>5.11.4</junit.version>
+        <oshi.version>6.6.5</oshi.version>
+        <jna.version>5.15.0</jna.version>
+        <jnativehook.version>2.2.2</jnativehook.version>
+        <slf4j.version>2.0.16</slf4j.version>
     </properties>
 
     <!-- Версії залежностей задаються тут один раз; модулі підключають їх без версій. -->
@@ -37,6 +41,30 @@
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-controls</artifactId>
                 <version>${javafx.version}</version>
+            </dependency>
+            <!-- CPU і RAM -->
+            <dependency>
+                <groupId>com.github.oshi</groupId>
+                <artifactId>oshi-core</artifactId>
+                <version>${oshi.version}</version>
+            </dependency>
+            <!-- Виклики функцій Windows: вікна, час останнього вводу -->
+            <dependency>
+                <groupId>net.java.dev.jna</groupId>
+                <artifactId>jna-platform</artifactId>
+                <version>${jna.version}</version>
+            </dependency>
+            <!-- Глобальні події клавіатури й миші -->
+            <dependency>
+                <groupId>com.github.kwhat</groupId>
+                <artifactId>jnativehook</artifactId>
+                <version>${jnativehook.version}</version>
+            </dependency>
+            <!-- OSHI пише журнал через SLF4J; nop-реалізація прибирає зайві попередження -->
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-nop</artifactId>
+                <version>${slf4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.junit.jupiter</groupId>

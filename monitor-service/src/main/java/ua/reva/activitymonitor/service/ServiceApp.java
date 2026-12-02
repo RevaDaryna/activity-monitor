@@ -1,46 +1,70 @@
 package ua.reva.activitymonitor.service;
 
 import java.time.Duration;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import ua.reva.activitymonitor.common.ApiDefaults;
 import ua.reva.activitymonitor.service.collector.CollectorFactory;
 import ua.reva.activitymonitor.service.collector.IdleSource;
 import ua.reva.activitymonitor.service.collector.InputCollector;
+import ua.reva.activitymonitor.service.collector.InputCounts;
 import ua.reva.activitymonitor.service.collector.ResourceCollector;
+import ua.reva.activitymonitor.service.collector.ResourceUsage;
 import ua.reva.activitymonitor.service.collector.WindowCollector;
 import ua.reva.activitymonitor.service.collector.simulated.SimulatedCollectorFactory;
 import ua.reva.activitymonitor.service.collector.simulated.SimulatedEnvironment;
+import ua.reva.activitymonitor.service.collector.windows.WindowsCollectorFactory;
 
 /**
  * Точка входу сервісу збору даних.
- * Поки що демонструє роботу збирачів на симульованих даних.
- * У наступному кроці тут з'явиться вибір фабрики: Windows або симуляція.
+ *
+ * Тут видно головну перевагу Abstract Factory: фабрика обирається ОДИН раз,
+ * а весь подальший код працює з інтерфейсами і не знає, звідки беруться дані.
+ *
+ * Поки що сервіс кожні 5 секунд виводить знімок у консоль. Збереження в базу,
+ * планувальник і API з'являться в наступних кроках.
  */
 public final class ServiceApp {
 
-    public static void main(String[] args) {
-        System.out.println("Activity Monitor service, API: " + ApiDefaults.HOST + ":" + ApiDefaults.PORT);
+    private static final Duration SAMPLE_INTERVAL = Duration.ofSeconds(5);
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-        SimulatedEnvironment env = new SimulatedEnvironment();
-        CollectorFactory factory = new SimulatedCollectorFactory(env);
-        printOneSample(factory, env);
-    }
+    public static void main(String[] args) throws InterruptedException {
+        boolean simulated = Arrays.asList(args).contains("--simulated");
+        CollectorFactory factory = simulated
+                ? new SimulatedCollectorFactory(new SimulatedEnvironment())
+                : new WindowsCollectorFactory();
 
-    /** Імітує трохи активності користувача і виводить, що побачили збирачі. */
-    private static void printOneSample(CollectorFactory factory, SimulatedEnvironment env) {
+        System.out.println("Activity Monitor service (" + (simulated ? "simulated" : "Windows")
+                + "), API will listen on " + ApiDefaults.HOST + ":" + ApiDefaults.PORT);
+
         ResourceCollector resources = factory.createResourceCollector();
         InputCollector input = factory.createInputCollector();
         WindowCollector windows = factory.createWindowCollector();
         IdleSource idle = factory.createIdleSource();
 
-        env.openWindow("chrome.exe", "Google");
-        env.pressKey();
-        env.click();
-        env.moveMouse(320);
-        env.advance(Duration.ofSeconds(40));
+        input.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(input::stop));
 
-        System.out.println("Resources:     " + resources.sample());
-        System.out.println("Input:         " + input.drainCounts());
-        System.out.println("Active window: " + windows.activeWindow().orElse(null));
-        System.out.println("Idle for:      " + idle.timeSinceLastInput().toSeconds() + " s");
+        while (true) {
+            Thread.sleep(SAMPLE_INTERVAL.toMillis());
+            printSample(resources.sample(), input.drainCounts(), windows, idle);
+        }
+    }
+
+    private static void printSample(ResourceUsage usage, InputCounts counts,
+                                    WindowCollector windows, IdleSource idle) {
+        String active = windows.activeWindow()
+                .map(w -> w.processName() + " - " + w.title())
+                .orElse("(none)");
+        System.out.printf("%s | CPU %5.1f%% | RAM %d MB (%.1f%%) | keys %d, clicks %d, mouse %d px"
+                        + " | idle %d s | windows %d | %s%n",
+                LocalTime.now().format(TIME),
+                usage.cpuPercent(), usage.ramUsedMb(), usage.ramPercent(),
+                counts.keyPresses(), counts.mouseClicks(), counts.mouseDistancePx(),
+                idle.timeSinceLastInput().toSeconds(),
+                windows.topLevelWindows().size(),
+                active);
     }
 }
