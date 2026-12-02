@@ -1,6 +1,7 @@
 package ua.reva.activitymonitor.service;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
@@ -15,6 +16,8 @@ import ua.reva.activitymonitor.service.collector.WindowCollector;
 import ua.reva.activitymonitor.service.collector.simulated.SimulatedCollectorFactory;
 import ua.reva.activitymonitor.service.collector.simulated.SimulatedEnvironment;
 import ua.reva.activitymonitor.service.collector.windows.WindowsCollectorFactory;
+import ua.reva.activitymonitor.service.storage.Database;
+import ua.reva.activitymonitor.service.storage.SampleRepository;
 
 /**
  * Точка входу сервісу збору даних.
@@ -22,8 +25,8 @@ import ua.reva.activitymonitor.service.collector.windows.WindowsCollectorFactory
  * Тут видно головну перевагу Abstract Factory: фабрика обирається ОДИН раз,
  * а весь подальший код працює з інтерфейсами і не знає, звідки беруться дані.
  *
- * Поки що сервіс кожні 5 секунд виводить знімок у консоль. Збереження в базу,
- * планувальник і API з'являться в наступних кроках.
+ * Поки що сервіс кожні 5 секунд зберігає знімок у базу SQLite і виводить його в консоль.
+ * Планувальник, облік сесій вікон, простою та API з'являться в наступних кроках.
  */
 public final class ServiceApp {
 
@@ -44,12 +47,22 @@ public final class ServiceApp {
         WindowCollector windows = factory.createWindowCollector();
         IdleSource idle = factory.createIdleSource();
 
+        Database database = new Database(Database.defaultPath());
+        SampleRepository samples = new SampleRepository(database);
+        System.out.println("Database: " + database.file());
+
         input.start();
-        Runtime.getRuntime().addShutdownHook(new Thread(input::stop));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            input.stop();
+            database.close();
+        }));
 
         while (true) {
             Thread.sleep(SAMPLE_INTERVAL.toMillis());
-            printSample(resources.sample(), input.drainCounts(), windows, idle);
+            ResourceUsage usage = resources.sample();
+            InputCounts counts = input.drainCounts();
+            samples.save(Instant.now(), usage, counts);
+            printSample(usage, counts, windows, idle);
         }
     }
 
