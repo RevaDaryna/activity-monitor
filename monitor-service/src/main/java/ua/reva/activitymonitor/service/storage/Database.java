@@ -63,8 +63,24 @@ public class Database implements AutoCloseable {
         return base.resolve("ActivityMonitor").resolve("activity.db");
     }
 
+    /** З'єднання для запису. Використовується лише з потоку планувальника. */
     public Connection connection() {
         return connection;
+    }
+
+    /**
+     * Окреме з'єднання лише для читання (запити звітів). Завдяки режиму WAL звіт можна
+     * будувати паралельно із записом нових даних, не блокуючи планувальник.
+     * Хто відкрив з'єднання, той і закриває його (try-with-resources).
+     */
+    public Connection openReadConnection() {
+        try {
+            // Режим "лише читання" у драйвері SQLite задається лише під час відкриття, а не після,
+            // тому просто відкриваємо звичайне з'єднання і використовуємо його тільки для SELECT.
+            return DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
+        } catch (SQLException e) {
+            throw new StorageException("Cannot open read connection to " + file, e);
+        }
     }
 
     public Path file() {

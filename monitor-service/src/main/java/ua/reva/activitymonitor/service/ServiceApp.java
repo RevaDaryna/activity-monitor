@@ -2,10 +2,14 @@ package ua.reva.activitymonitor.service;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import ua.reva.activitymonitor.common.ApiDefaults;
+import ua.reva.activitymonitor.common.report.ReportData;
+import ua.reva.activitymonitor.common.report.ReportType;
 import ua.reva.activitymonitor.service.activity.ActivityTracker;
 import ua.reva.activitymonitor.service.collector.CollectorFactory;
 import ua.reva.activitymonitor.service.collector.InputCollector;
@@ -19,8 +23,10 @@ import ua.reva.activitymonitor.service.scheduler.TaskScheduler;
 import ua.reva.activitymonitor.service.scheduler.tasks.CleanupOldDataTask;
 import ua.reva.activitymonitor.service.scheduler.tasks.CollectSampleTask;
 import ua.reva.activitymonitor.service.scheduler.tasks.TrackActivityTask;
+import ua.reva.activitymonitor.service.stats.StatisticsService;
 import ua.reva.activitymonitor.service.storage.ActivityRepository;
 import ua.reva.activitymonitor.service.storage.Database;
+import ua.reva.activitymonitor.service.storage.EventReader;
 import ua.reva.activitymonitor.service.storage.MaintenanceRepository;
 import ua.reva.activitymonitor.service.storage.SampleRepository;
 
@@ -69,6 +75,10 @@ public final class ServiceApp {
         System.out.println("Database: " + database.file());
         System.out.println("Idle threshold: " + idleThreshold.toSeconds() + " s");
 
+        // Тимчасово, до появи клієнта: на старті виводимо в консоль усі звіти за останні 7 днів.
+        StatisticsService statistics = new StatisticsService(new EventReader(database), clock, ZoneId.systemDefault());
+        printReports(statistics);
+
         input.start();
 
         scheduler.schedule(new TrackActivityTask(tracker), Duration.ZERO, TRACK_PERIOD);
@@ -109,6 +119,19 @@ public final class ServiceApp {
                         LocalTime.now().format(TIME), usage.cpuPercent(), usage.ramUsedMb(), state);
             }
         };
+    }
+
+    private static void printReports(StatisticsService statistics) {
+        LocalDate today = LocalDate.now();
+        for (ReportType type : ReportType.values()) {
+            ReportData report = statistics.build(type, today.minusDays(6), today);
+            System.out.println("== " + report.title() + " (" + report.period() + ") ==");
+            System.out.println("   " + String.join(" | ", report.columns()));
+            report.rows().forEach(row -> System.out.println("   " + row.label() + " | " + row.values()));
+            if (report.isEmpty()) {
+                System.out.println("   (немає даних)");
+            }
+        }
     }
 
     private static int intArg(String[] args, String prefix, int defaultValue) {
