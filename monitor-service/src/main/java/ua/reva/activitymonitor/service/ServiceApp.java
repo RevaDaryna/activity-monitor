@@ -8,26 +8,27 @@ import java.util.Arrays;
 import ua.reva.activitymonitor.common.ApiDefaults;
 import ua.reva.activitymonitor.service.activity.ActivityTracker;
 import ua.reva.activitymonitor.service.collector.CollectorFactory;
-import ua.reva.activitymonitor.service.collector.IdleSource;
 import ua.reva.activitymonitor.service.collector.InputCollector;
-import ua.reva.activitymonitor.service.collector.InputCounts;
-import ua.reva.activitymonitor.service.collector.ResourceCollector;
 import ua.reva.activitymonitor.service.collector.ResourceUsage;
-import ua.reva.activitymonitor.service.collector.WindowCollector;
 import ua.reva.activitymonitor.service.collector.simulated.SimulatedCollectorFactory;
 import ua.reva.activitymonitor.service.collector.simulated.SimulatedEnvironment;
 import ua.reva.activitymonitor.service.collector.windows.WindowsCollectorFactory;
+import ua.reva.activitymonitor.service.scheduler.MonitorTask;
+import ua.reva.activitymonitor.service.scheduler.TaskJournal;
+import ua.reva.activitymonitor.service.scheduler.TaskScheduler;
+import ua.reva.activitymonitor.service.scheduler.tasks.CleanupOldDataTask;
+import ua.reva.activitymonitor.service.scheduler.tasks.CollectSampleTask;
+import ua.reva.activitymonitor.service.scheduler.tasks.TrackActivityTask;
 import ua.reva.activitymonitor.service.storage.ActivityRepository;
 import ua.reva.activitymonitor.service.storage.Database;
+import ua.reva.activitymonitor.service.storage.MaintenanceRepository;
 import ua.reva.activitymonitor.service.storage.SampleRepository;
 
 /**
- * Точка входу сервісу збору даних.
- *
- * Фабрика збирачів обирається ОДИН раз, далі код працює лише з інтерфейсами (Abstract Factory).
- *
- * Поки що цикл простий: щосекунди облік активності (вікна, простій), кожні 5 секунд знімок
- * ресурсів і вводу. У наступному кроці цей цикл замінить планувальник задач.
+ * Точка входу сервісу збору даних. Тут лише "збирання" системи з частин:
+ *  1) обираємо фабрику збирачів (Abstract Factory);
+ *  2) відкриваємо базу;
+ *  3) створюємо команди і передаємо їх планувальнику (Command).
  *
  * Параметри запуску:
  *   --simulated          вигадані дані замість Windows
@@ -35,28 +36,33 @@ import ua.reva.activitymonitor.service.storage.SampleRepository;
  */
 public final class ServiceApp {
 
-    private static final int SAMPLE_EVERY_TICKS = 5;
+    private static final Duration TRACK_PERIOD = Duration.ofSeconds(1);
+    private static final Duration SAMPLE_PERIOD = Duration.ofSeconds(5);
+    private static final Duration CLEANUP_PERIOD = Duration.ofDays(1);
+    private static final Duration RETENTION = Duration.ofDays(90);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    public static void main(String[] args) throws InterruptedException {
+    public static void main(String[] args) {
         boolean simulated = Arrays.asList(args).contains("--simulated");
         Duration idleThreshold = Duration.ofSeconds(intArg(args, "--idle-seconds=", 300));
 
         CollectorFactory factory = simulated
                 ? new SimulatedCollectorFactory(new SimulatedEnvironment())
                 : new WindowsCollectorFactory();
-
-        ResourceCollector resources = factory.createResourceCollector();
-        InputCollector input = factory.createInputCollector();
-        WindowCollector windows = factory.createWindowCollector();
-        IdleSource idle = factory.createIdleSource();
         Clock clock = factory.createClock();
+        InputCollector input = factory.createInputCollector();
 
         Database database = new Database(Database.defaultPath());
-        SampleRepository samples = new SampleRepository(database);
         ActivityRepository activity = new ActivityRepository(database);
         activity.closeDanglingRecords();
-        ActivityTracker tracker = new ActivityTracker(windows, idle, clock, activity, idleThreshold);
+
+        ActivityTracker tracker = new ActivityTracker(factory.createWindowCollector(),
+                factory.createIdleSource(), clock, activity, idleThreshold);
+        CollectSampleTask collectSample = new CollectSampleTask(factory.createResourceCollector(),
+                input, new SampleRepository(database), clock);
+
+        TaskJournal journal = new TaskJournal();
+        TaskScheduler scheduler = new TaskScheduler(journal, clock);
 
         System.out.println("Activity Monitor service (" + (simulated ? "simulated" : "Windows")
                 + "), API will listen on " + ApiDefaults.HOST + ":" + ApiDefaults.PORT);
@@ -64,34 +70,45 @@ public final class ServiceApp {
         System.out.println("Idle threshold: " + idleThreshold.toSeconds() + " s");
 
         input.start();
+
+        scheduler.schedule(new TrackActivityTask(tracker), Duration.ZERO, TRACK_PERIOD);
+        scheduler.schedule(collectSample, SAMPLE_PERIOD, SAMPLE_PERIOD);
+        scheduler.schedule(new CleanupOldDataTask(new MaintenanceRepository(database), clock, () -> RETENTION),
+                Duration.ofSeconds(10), CLEANUP_PERIOD);
+        scheduler.schedule(printStatusTask(collectSample, tracker), SAMPLE_PERIOD.plusMillis(500), SAMPLE_PERIOD);
+
+        // Порядок зупинки важливий: спочатку планувальник (щоб жодна команда більше не писала в базу),
+        // потім закриваємо сесію/простій і саму базу.
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            scheduler.stop();
             input.stop();
             tracker.stop();
             database.close();
+            System.out.println("Service stopped");
         }));
-
-        long tick = 0;
-        while (true) {
-            Thread.sleep(1000);
-            tracker.tick();
-            if (++tick % SAMPLE_EVERY_TICKS == 0) {
-                ResourceUsage usage = resources.sample();
-                InputCounts counts = input.drainCounts();
-                samples.save(clock.instant(), usage, counts);
-                printSample(usage, counts, tracker);
-            }
-        }
     }
 
-    private static void printSample(ResourceUsage usage, InputCounts counts, ActivityTracker tracker) {
-        String state = tracker.isIdle()
-                ? "IDLE"
-                : tracker.currentWindow().map(w -> w.processName()).orElse("(no window)");
-        System.out.printf("%s | CPU %5.1f%% | RAM %d MB | keys %d, clicks %d, mouse %d px | %s%n",
-                LocalTime.now().format(TIME),
-                usage.cpuPercent(), usage.ramUsedMb(),
-                counts.keyPresses(), counts.mouseClicks(), counts.mouseDistancePx(),
-                state);
+    /** Тимчасова команда для консолі: показує поточний стан. Зникне, коли з'явиться клієнт. */
+    private static MonitorTask printStatusTask(CollectSampleTask collectSample, ActivityTracker tracker) {
+        return new MonitorTask() {
+            @Override
+            public String name() {
+                return "print-status";
+            }
+
+            @Override
+            public void execute() {
+                ResourceUsage usage = collectSample.lastUsage();
+                if (usage == null) {
+                    return;
+                }
+                String state = tracker.isIdle()
+                        ? "IDLE"
+                        : tracker.currentWindow().map(w -> w.processName()).orElse("(no window)");
+                System.out.printf("%s | CPU %5.1f%% | RAM %d MB | %s%n",
+                        LocalTime.now().format(TIME), usage.cpuPercent(), usage.ramUsedMb(), state);
+            }
+        };
     }
 
     private static int intArg(String[] args, String prefix, int defaultValue) {
