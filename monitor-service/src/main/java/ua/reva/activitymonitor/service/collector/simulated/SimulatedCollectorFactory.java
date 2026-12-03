@@ -1,5 +1,9 @@
 package ua.reva.activitymonitor.service.collector.simulated;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import ua.reva.activitymonitor.service.collector.CollectorFactory;
@@ -64,5 +68,26 @@ public class SimulatedCollectorFactory implements CollectorFactory {
     @Override
     public IdleSource createIdleSource() {
         return environment::timeSinceLastInput;
+    }
+
+    @Override
+    public Clock createClock() {
+        // Годинник, який показує "час" симульованого середовища.
+        return new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return environment.now();
+            }
+        };
     }
 }

@@ -1,5 +1,7 @@
 package ua.reva.activitymonitor.service.collector;
 
+import java.time.Clock;
+
 /**
  * Абстрактна фабрика збирачів (патерн Abstract Factory).
  *
@@ -16,4 +18,11 @@ public interface CollectorFactory {
     WindowCollector createWindowCollector();
 
     IdleSource createIdleSource();
+
+    /**
+     * Годинник того самого середовища. Для Windows це системний час, для симуляції вигаданий,
+     * який тест може "перемотати". Без цього час простою (з IdleSource) і час подій
+     * бралися б із різних "світів" і не збігалися б.
+     */
+    Clock createClock();
 }
