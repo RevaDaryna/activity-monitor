@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Set;
 import java.util.function.Consumer;
+import ua.reva.activitymonitor.service.collector.InputCounts;
 import ua.reva.activitymonitor.service.stats.event.ActivityEvent;
 import ua.reva.activitymonitor.service.stats.event.EventKind;
 import ua.reva.activitymonitor.service.stats.event.IdlePeriodEvent;
@@ -49,6 +50,23 @@ public class EventReader {
             }
         } catch (SQLException e) {
             throw new StorageException("Cannot read events from " + from + " to " + to, e);
+        }
+    }
+
+    /** Сума лічильників вводу за період (для показу "за сьогодні" у головному вікні). */
+    public InputCounts sumInput(Instant from, Instant to) {
+        String sql = "SELECT COALESCE(SUM(key_presses), 0), COALESCE(SUM(mouse_clicks), 0),"
+                + " COALESCE(SUM(mouse_distance_px), 0) FROM input_sample WHERE ts >= ? AND ts < ?";
+        try (Connection connection = database.openReadConnection();
+             PreparedStatement st = connection.prepareStatement(sql)) {
+            st.setLong(1, from.toEpochMilli());
+            st.setLong(2, to.toEpochMilli());
+            try (ResultSet rs = st.executeQuery()) {
+                rs.next();
+                return new InputCounts(rs.getLong(1), rs.getLong(2), rs.getLong(3));
+            }
+        } catch (SQLException e) {
+            throw new StorageException("Cannot sum input from " + from + " to " + to, e);
         }
     }
 

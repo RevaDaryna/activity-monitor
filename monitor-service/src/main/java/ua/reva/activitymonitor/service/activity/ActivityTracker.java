@@ -32,13 +32,14 @@ public class ActivityTracker {
     private final Clock clock;
     private final ActivityRepository repository;
 
-    /** Поріг простою. volatile: змінюється з потоку API, а читається з потоку планувальника. */
+    /** Поріг простою. Змінюється командою UpdateSettingsTask; volatile, бо читається і з потоку API. */
     private volatile Duration idleThreshold;
 
-    private boolean idle;
+    // volatile: стан читає потік API (для показу в клієнті), а змінює потік планувальника.
+    private volatile boolean idle;
     private Long currentIdleId;
 
-    private WindowInfo currentWindow;
+    private volatile WindowInfo currentWindow;
     private Long currentSessionId;
 
     private final Set<Long> knownWindowHandles = new HashSet<>();

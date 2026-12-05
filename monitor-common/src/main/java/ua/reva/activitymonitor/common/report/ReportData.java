@@ -16,8 +16,6 @@ import java.util.List;
  */
 public record ReportData(ReportType type, String title, String period,
                          List<String> columns, List<ReportRow> rows) {
-
-    public boolean isEmpty() {
-        return rows.isEmpty();
-    }
+    // Навмисно без методу isEmpty(): бібліотека JSON прийняла б його за поле "empty"
+    // і не змогла б прочитати звіт назад. Порожній звіт перевіряється через rows().isEmpty().
 }

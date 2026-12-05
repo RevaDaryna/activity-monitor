@@ -81,8 +81,8 @@ class StatisticVisitorsTest {
 
     @Test
     void emptyPeriodGivesEmptyReport() {
-        assertTrue(new BrowserShareVisitor().toReport("-").isEmpty());
-        assertTrue(new CpuByHourVisitor(UTC).toReport("-").isEmpty());
+        assertTrue(new BrowserShareVisitor().toReport("-").rows().isEmpty());
+        assertTrue(new CpuByHourVisitor(UTC).toReport("-").rows().isEmpty());
     }
 
     // ---------- Допоміжні методи ----------

@@ -1,95 +1,111 @@
 package ua.reva.activitymonitor.service;
 
+import java.io.IOException;
+import java.net.BindException;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
+import ua.reva.activitymonitor.common.AppConfig;
 import ua.reva.activitymonitor.common.ApiDefaults;
-import ua.reva.activitymonitor.common.report.ReportData;
-import ua.reva.activitymonitor.common.report.ReportType;
+import ua.reva.activitymonitor.common.api.SettingsDto;
 import ua.reva.activitymonitor.service.activity.ActivityTracker;
+import ua.reva.activitymonitor.service.api.ApiServer;
 import ua.reva.activitymonitor.service.collector.CollectorFactory;
 import ua.reva.activitymonitor.service.collector.InputCollector;
-import ua.reva.activitymonitor.service.collector.ResourceUsage;
 import ua.reva.activitymonitor.service.collector.simulated.SimulatedCollectorFactory;
 import ua.reva.activitymonitor.service.collector.simulated.SimulatedEnvironment;
 import ua.reva.activitymonitor.service.collector.windows.WindowsCollectorFactory;
-import ua.reva.activitymonitor.service.scheduler.MonitorTask;
+import ua.reva.activitymonitor.service.config.ServiceSettings;
 import ua.reva.activitymonitor.service.scheduler.TaskJournal;
 import ua.reva.activitymonitor.service.scheduler.TaskScheduler;
 import ua.reva.activitymonitor.service.scheduler.tasks.CleanupOldDataTask;
 import ua.reva.activitymonitor.service.scheduler.tasks.CollectSampleTask;
 import ua.reva.activitymonitor.service.scheduler.tasks.TrackActivityTask;
+import ua.reva.activitymonitor.service.scheduler.tasks.UpdateSettingsTask;
 import ua.reva.activitymonitor.service.stats.StatisticsService;
 import ua.reva.activitymonitor.service.storage.ActivityRepository;
 import ua.reva.activitymonitor.service.storage.Database;
 import ua.reva.activitymonitor.service.storage.EventReader;
 import ua.reva.activitymonitor.service.storage.MaintenanceRepository;
 import ua.reva.activitymonitor.service.storage.SampleRepository;
+import ua.reva.activitymonitor.service.storage.SettingsRepository;
 
 /**
  * Точка входу сервісу збору даних. Тут лише "збирання" системи з частин:
  *  1) обираємо фабрику збирачів (Abstract Factory);
- *  2) відкриваємо базу;
- *  3) створюємо команди і передаємо їх планувальнику (Command).
+ *  2) відкриваємо базу і читаємо налаштування;
+ *  3) створюємо команди і передаємо їх планувальнику (Command);
+ *  4) запускаємо локальний API для клієнта (SOA).
  *
  * Параметри запуску:
  *   --simulated          вигадані дані замість Windows
- *   --idle-seconds=N     поріг простою в секундах (за замовчуванням 300 = 5 хв)
+ *   --idle-seconds=N     тимчасово задати поріг простою в секундах (для демонстрації)
  */
 public final class ServiceApp {
 
-    private static final Duration TRACK_PERIOD = Duration.ofSeconds(1);
-    private static final Duration SAMPLE_PERIOD = Duration.ofSeconds(5);
+    private static final Duration TICK = Duration.ofSeconds(1);
     private static final Duration CLEANUP_PERIOD = Duration.ofDays(1);
-    private static final Duration RETENTION = Duration.ofDays(90);
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         boolean simulated = Arrays.asList(args).contains("--simulated");
-        Duration idleThreshold = Duration.ofSeconds(intArg(args, "--idle-seconds=", 300));
 
         CollectorFactory factory = simulated
                 ? new SimulatedCollectorFactory(new SimulatedEnvironment())
                 : new WindowsCollectorFactory();
         Clock clock = factory.createClock();
+        ZoneId zone = ZoneId.systemDefault();
         InputCollector input = factory.createInputCollector();
 
         Database database = new Database(Database.defaultPath());
+        SettingsRepository settingsRepository = new SettingsRepository(database);
+        ServiceSettings settings = new ServiceSettings(settingsRepository.load());
         ActivityRepository activity = new ActivityRepository(database);
         activity.closeDanglingRecords();
 
+        Duration idleThreshold = idleOverride(args) != null ? idleOverride(args) : settings.idleThreshold();
         ActivityTracker tracker = new ActivityTracker(factory.createWindowCollector(),
                 factory.createIdleSource(), clock, activity, idleThreshold);
         CollectSampleTask collectSample = new CollectSampleTask(factory.createResourceCollector(),
-                input, new SampleRepository(database), clock);
+                input, new SampleRepository(database), clock, settings::sampleInterval);
 
         TaskJournal journal = new TaskJournal();
         TaskScheduler scheduler = new TaskScheduler(journal, clock);
 
-        System.out.println("Activity Monitor service (" + (simulated ? "simulated" : "Windows")
-                + "), API will listen on " + ApiDefaults.HOST + ":" + ApiDefaults.PORT);
-        System.out.println("Database: " + database.file());
-        System.out.println("Idle threshold: " + idleThreshold.toSeconds() + " s");
+        AppConfig config = AppConfig.load();
+        ApiServer api;
+        try {
+            api = new ApiServer(config.apiPort(), new ApiServer.Dependencies(
+                    tracker, collectSample, new EventReader(database),
+                    new StatisticsService(new EventReader(database), clock, zone),
+                    settings, scheduler, journal,
+                    newSettings -> new UpdateSettingsTask(newSettings, settings, settingsRepository, tracker),
+                    clock, zone));
+        } catch (BindException e) {
+            // Порт зайнятий: найімовірніше, сервіс уже запущено (наприклад, з автозавантаження).
+            System.err.println("Port " + config.apiPort() + " is busy: the service is probably already running.");
+            database.close();
+            scheduler.stop();
+            return;
+        }
 
-        // Тимчасово, до появи клієнта: на старті виводимо в консоль усі звіти за останні 7 днів.
-        StatisticsService statistics = new StatisticsService(new EventReader(database), clock, ZoneId.systemDefault());
-        printReports(statistics);
+        System.out.println("Activity Monitor service (" + (simulated ? "simulated" : "Windows") + ")");
+        System.out.println("API: http://" + ApiDefaults.HOST + ":" + api.port() + "/api/status");
+        System.out.println("Database: " + database.file());
+        System.out.println("Settings: " + settings.get() + ", idle threshold now " + idleThreshold.toSeconds() + " s");
 
         input.start();
-
-        scheduler.schedule(new TrackActivityTask(tracker), Duration.ZERO, TRACK_PERIOD);
-        scheduler.schedule(collectSample, SAMPLE_PERIOD, SAMPLE_PERIOD);
-        scheduler.schedule(new CleanupOldDataTask(new MaintenanceRepository(database), clock, () -> RETENTION),
+        scheduler.schedule(new TrackActivityTask(tracker), Duration.ZERO, TICK);
+        scheduler.schedule(collectSample, TICK, TICK);
+        scheduler.schedule(new CleanupOldDataTask(new MaintenanceRepository(database), clock, settings::retention),
                 Duration.ofSeconds(10), CLEANUP_PERIOD);
-        scheduler.schedule(printStatusTask(collectSample, tracker), SAMPLE_PERIOD.plusMillis(500), SAMPLE_PERIOD);
+        api.start();
 
-        // Порядок зупинки важливий: спочатку планувальник (щоб жодна команда більше не писала в базу),
+        // Порядок зупинки важливий: спочатку API і планувальник (щоб ніхто більше не писав у базу),
         // потім закриваємо сесію/простій і саму базу.
+        ApiServer startedApi = api;
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            startedApi.stop();
             scheduler.stop();
             input.stop();
             tracker.stop();
@@ -98,47 +114,11 @@ public final class ServiceApp {
         }));
     }
 
-    /** Тимчасова команда для консолі: показує поточний стан. Зникне, коли з'явиться клієнт. */
-    private static MonitorTask printStatusTask(CollectSampleTask collectSample, ActivityTracker tracker) {
-        return new MonitorTask() {
-            @Override
-            public String name() {
-                return "print-status";
-            }
-
-            @Override
-            public void execute() {
-                ResourceUsage usage = collectSample.lastUsage();
-                if (usage == null) {
-                    return;
-                }
-                String state = tracker.isIdle()
-                        ? "IDLE"
-                        : tracker.currentWindow().map(w -> w.processName()).orElse("(no window)");
-                System.out.printf("%s | CPU %5.1f%% | RAM %d MB | %s%n",
-                        LocalTime.now().format(TIME), usage.cpuPercent(), usage.ramUsedMb(), state);
-            }
-        };
-    }
-
-    private static void printReports(StatisticsService statistics) {
-        LocalDate today = LocalDate.now();
-        for (ReportType type : ReportType.values()) {
-            ReportData report = statistics.build(type, today.minusDays(6), today);
-            System.out.println("== " + report.title() + " (" + report.period() + ") ==");
-            System.out.println("   " + String.join(" | ", report.columns()));
-            report.rows().forEach(row -> System.out.println("   " + row.label() + " | " + row.values()));
-            if (report.isEmpty()) {
-                System.out.println("   (немає даних)");
-            }
-        }
-    }
-
-    private static int intArg(String[] args, String prefix, int defaultValue) {
+    private static Duration idleOverride(String[] args) {
         return Arrays.stream(args)
-                .filter(a -> a.startsWith(prefix))
-                .map(a -> Integer.parseInt(a.substring(prefix.length())))
+                .filter(a -> a.startsWith("--idle-seconds="))
+                .map(a -> Duration.ofSeconds(Integer.parseInt(a.substring("--idle-seconds=".length()))))
                 .findFirst()
-                .orElse(defaultValue);
+                .orElse(null);
     }
 }
