@@ -23,5 +23,13 @@
 
 ## Встановлення
 
-Користувач отримує готовий інсталятор `setup.exe`; встановлювати Java не потрібно.
-Інструкцію буде додано після створення інсталятора.
+Користувач отримує готовий інсталятор `ActivityMonitor-1.0.0-setup.exe`; встановлювати Java не потрібно.
+Програма встановлюється для поточного користувача (без прав адміністратора), сервіс збору
+запускається автоматично під час входу у Windows. Дані зберігаються в `%LOCALAPPDATA%\ActivityMonitor`.
+
+## Для розробника
+
+- Збирання і тести: `.\mvnw.cmd install`
+- Запуск сервісу: `.\mvnw.cmd -pl monitor-service exec:java`
+- Запуск клієнта: `.\mvnw.cmd -pl monitor-ui javafx:run`
+- Збирання інсталятора (потрібен Inno Setup 6): `powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1`

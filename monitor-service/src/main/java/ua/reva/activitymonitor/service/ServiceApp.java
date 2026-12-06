@@ -1,7 +1,12 @@
 package ua.reva.activitymonitor.service;
 
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.net.BindException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneId;
@@ -46,8 +51,13 @@ public final class ServiceApp {
 
     private static final Duration TICK = Duration.ofSeconds(1);
     private static final Duration CLEANUP_PERIOD = Duration.ofDays(1);
+    private static final long MAX_LOG_BYTES = 5L * 1024 * 1024;
 
     public static void main(String[] args) throws IOException {
+        // Встановлений сервіс працює без вікна консолі, тож усе, що він виводить, пишемо в журнал.
+        if (System.getProperty("jpackage.app-path") != null) {
+            redirectOutputToLog();
+        }
         boolean simulated = Arrays.asList(args).contains("--simulated");
 
         CollectorFactory factory = simulated
@@ -112,6 +122,20 @@ public final class ServiceApp {
             database.close();
             System.out.println("Service stopped");
         }));
+    }
+
+    /**
+     * Перенаправляє System.out і System.err у файл service.log у папці даних програми.
+     * Якщо журнал перевищив 5 МБ, він починається заново, щоб не займати місце безкінечно.
+     */
+    private static void redirectOutputToLog() throws IOException {
+        Path log = AppConfig.dataDirectory().resolve("service.log");
+        Files.createDirectories(log.getParent());
+        boolean append = !Files.exists(log) || Files.size(log) < MAX_LOG_BYTES;
+        PrintStream stream = new PrintStream(new FileOutputStream(log.toFile(), append), true, StandardCharsets.UTF_8);
+        System.setOut(stream);
+        System.setErr(stream);
+        System.out.println("---- service started at " + java.time.LocalDateTime.now() + " ----");
     }
 
     private static Duration idleOverride(String[] args) {
