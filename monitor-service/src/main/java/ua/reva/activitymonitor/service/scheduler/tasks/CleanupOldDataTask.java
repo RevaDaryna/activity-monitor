@@ -7,7 +7,7 @@ import java.util.function.Supplier;
 import ua.reva.activitymonitor.service.scheduler.MonitorTask;
 import ua.reva.activitymonitor.service.storage.MaintenanceRepository;
 
-/** Команда: видалення даних, старших за термін зберігання (ФВ-15). Виконується раз на добу. */
+/** Команда: видалення даних, старших за термін зберігання. Виконується раз на добу. */
 public class CleanupOldDataTask implements MonitorTask {
 
     private final MaintenanceRepository maintenance;

@@ -90,7 +90,7 @@ class ActivityTrackerTest {
         assertFalse(tracker.isIdle());
         tracker.stop();
 
-        // Сесія закрита моментом ОСТАННЬОГО ВВОДУ (09:01), а не моментом виявлення простою (09:07).
+        // Сесія закрита моментом останнього вводу (09:01), а не моментом виявлення простою (09:07).
         // Нова сесія починається з моменту повернення (09:09:00), а не з виклику tick (09:09:01).
         assertEquals(List.of(
                 "code.exe 09:00:00 09:01:00",
@@ -135,8 +135,6 @@ class ActivityTrackerTest {
         assertEquals(List.of("chrome.exe 1", "code.exe 0"), query(
                 "SELECT process_name || ' ' || is_browser FROM application ORDER BY process_name"));
     }
-
-    // ---------- Допоміжні запити ----------
 
     private List<String> sessions() throws SQLException {
         List<String> rows = new ArrayList<>();

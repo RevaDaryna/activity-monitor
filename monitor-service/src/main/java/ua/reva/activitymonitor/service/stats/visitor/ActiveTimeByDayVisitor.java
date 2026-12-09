@@ -17,7 +17,7 @@ import ua.reva.activitymonitor.service.stats.event.IdlePeriodEvent;
 import ua.reva.activitymonitor.service.stats.event.WindowSessionEvent;
 
 /**
- * ФВ-10: активний час і час простою для кожного дня.
+ * Активний час і час простою для кожного дня.
  * Сесії, що переходять через північ, діляться між двома днями.
  */
 public class ActiveTimeByDayVisitor implements StatisticVisitor {

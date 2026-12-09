@@ -15,7 +15,6 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import ua.reva.activitymonitor.common.AppConfig;
 import ua.reva.activitymonitor.common.ApiDefaults;
-import ua.reva.activitymonitor.common.api.SettingsDto;
 import ua.reva.activitymonitor.service.activity.ActivityTracker;
 import ua.reva.activitymonitor.service.api.ApiServer;
 import ua.reva.activitymonitor.service.collector.CollectorFactory;
@@ -60,8 +59,7 @@ public final class ServiceApp {
         if (System.getProperty("jpackage.app-path") != null) {
             redirectOutputToLog();
         }
-        // Другий екземпляр сервісу (наприклад, з автозавантаження і з клієнта одночасно) не повинен
-        // нічого відкривати: він би закрив незавершені записи першого і дублював підрахунок.
+        // Другий екземпляр сервісу не повинен нічого відкривати: він би закрив незавершені записи першого і дублював підрахунок.
         AppConfig config = AppConfig.load();
         if (!portIsFree(config.apiPort())) {
             alreadyRunning(config.apiPort());
@@ -118,7 +116,7 @@ public final class ServiceApp {
                 Duration.ofSeconds(10), CLEANUP_PERIOD);
         api.start();
 
-        // Порядок зупинки важливий: спочатку API і планувальник (щоб ніхто більше не писав у базу),
+        // Порядок зупинки: спочатку API і планувальник (щоб ніхто більше не писав у базу),
         // потім закриваємо сесію/простій і саму базу.
         ApiServer startedApi = api;
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -133,13 +131,13 @@ public final class ServiceApp {
 
     private static boolean portIsFree(int port) {
         try (ServerSocket socket = new ServerSocket(port, 1, InetAddress.getLoopbackAddress())) {
-            return true;
+            return socket.isBound();
         } catch (IOException e) {
             return false;
         }
     }
 
-    /** Завершує процес повністю: інакше фонові потоки бібліотек могли б тримати його в пам'яті. */
+    /** Завершує процес повністю */
     private static void alreadyRunning(int port) {
         System.err.println("Port " + port + " is busy: the service is probably already running.");
         System.exit(0);

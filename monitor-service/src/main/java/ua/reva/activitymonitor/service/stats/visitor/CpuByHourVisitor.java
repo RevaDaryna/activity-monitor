@@ -11,7 +11,7 @@ import ua.reva.activitymonitor.service.stats.event.EventKind;
 import ua.reva.activitymonitor.service.stats.event.ResourceSampleEvent;
 
 /**
- * ФВ-9: середнє завантаження процесора для кожної години доби (00:00 ... 23:00)
+ * Середнє завантаження процесора для кожної години доби (00:00 ... 23:00)
  * за весь період. Години, за які немає жодного знімка, у звіт не потрапляють.
  */
 public class CpuByHourVisitor implements StatisticVisitor {

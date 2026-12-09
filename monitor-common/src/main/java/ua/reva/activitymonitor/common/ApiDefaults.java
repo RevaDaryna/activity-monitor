@@ -6,13 +6,13 @@ package ua.reva.activitymonitor.common;
  */
 public final class ApiDefaults {
 
-    /** Адреса, на якій слухає API сервісу. Лише локальна машина (НФВ-7). */
+    /** Адреса, на якій слухає API сервісу. Лише локальна машина. */
     public static final String HOST = "127.0.0.1";
 
-    /** Порт API за замовчуванням. Може бути змінений у config.properties (див. AppConfig). */
+    /** Порт API за замовчуванням. Може бути змінений у config.properties */
     public static final int PORT = 47800;
 
     private ApiDefaults() {
-        // Клас лише з константами: створювати об'єкти не потрібно.
+        // Клас лише з константами
     }
 }

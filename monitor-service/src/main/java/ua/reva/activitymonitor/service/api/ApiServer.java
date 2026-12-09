@@ -42,7 +42,7 @@ import ua.reva.activitymonitor.service.storage.EventReader;
  * Локальний програмний інтерфейс сервісу (SOA): HTTP + JSON на адресі 127.0.0.1.
  *
  * Сервер слухає лише петльову адресу (loopback), тому з інших комп'ютерів мережі
- * до нього звернутися неможливо (НФВ-7).
+ * до нього звернутися неможливо.
  *
  * Читання (стан, звіти, журнал) виконується прямо в потоці запиту через окреме з'єднання з базою.
  * Зміни (налаштування) не виконуються тут, а передаються планувальнику як команда.
@@ -89,8 +89,6 @@ public class ApiServer {
         return server.getAddress().getPort();
     }
 
-    // ---------- Маршрутизація ----------
-
     private void handle(HttpExchange exchange) throws IOException {
         try {
             String method = exchange.getRequestMethod();
@@ -119,8 +117,6 @@ public class ApiServer {
             exchange.close();
         }
     }
-
-    // ---------- Обробники ----------
 
     private StatusDto status() {
         ResourceUsage usage = deps.collectSample().lastUsage();
@@ -170,8 +166,6 @@ public class ApiServer {
                 .toList();
         return all.subList(Math.max(0, all.size() - 50), all.size()); // останні 50
     }
-
-    // ---------- Допоміжні методи ----------
 
     private void send(HttpExchange exchange, int status, Object body) throws IOException {
         byte[] bytes = json.writeValueAsBytes(body);

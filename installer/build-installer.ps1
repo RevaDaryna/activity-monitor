@@ -3,8 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 # Потрібно: JDK (з jpackage) і Inno Setup 6.
 # Результат: target\dist\ActivityMonitor-<версія>-setup.exe
-# Якщо на диску C мало місця, готовий інсталятор можна записати в іншу папку:
-#   powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -OutDir D:\ActivityMonitor-dist
+
 
 param([string]$OutDir = "")
 

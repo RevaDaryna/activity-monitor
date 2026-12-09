@@ -29,7 +29,7 @@ import ua.reva.activitymonitor.ui.report.render.CsvRenderer;
 import ua.reva.activitymonitor.ui.report.render.TableRenderer;
 
 /**
- * Вкладка "Звіти" (ФВ-8 ... ФВ-13, сценарії 1 і 3).
+ * Вкладка "Звіти".
  *
  * Дані звіту запитуються в сервісу один раз. Перемикання "Графік / Таблиця" і експорт у CSV
  * використовують ті самі дані з різними способами виведення (Bridge), без повторного запиту.
@@ -72,7 +72,7 @@ public class ReportsView {
             }
         });
 
-        // Сценарій 1, виняток № 2: кінцева дата раніша за початкову - кнопка недоступна.
+        // Кінцева дата раніша за початкову - кнопка недоступна.
         build.disableProperty().bind(from.valueProperty().isNull().or(to.valueProperty().isNull())
                 .or(javafx.beans.binding.Bindings.createBooleanBinding(
                         () -> from.getValue() != null && to.getValue() != null && to.getValue().isBefore(from.getValue()),
@@ -119,7 +119,7 @@ public class ReportsView {
                 });
     }
 
-    /** Показує вже отриманий звіт обраним способом: тут і працює Bridge. */
+    /** Показує вже отриманий звіт обраним способом*/
     private void showLastReport() {
         if (lastReport == null) {
             return;
@@ -134,7 +134,7 @@ public class ReportsView {
         content.getChildren().setAll(view);
     }
 
-    /** Сценарій 3: експорт поточного звіту в CSV-файл. */
+    /** Експорт поточного звіту в CSV-файл. */
     private void exportCsv() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Зберегти звіт у CSV");

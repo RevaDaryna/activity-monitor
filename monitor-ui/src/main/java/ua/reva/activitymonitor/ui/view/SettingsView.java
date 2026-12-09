@@ -11,7 +11,7 @@ import ua.reva.activitymonitor.common.api.SettingsDto;
 import ua.reva.activitymonitor.ui.client.ApiClient;
 
 /**
- * Вкладка "Налаштування" (ФВ-7, ФВ-15, сценарій 2).
+ * Вкладка "Налаштування".
  * Межі значень беруться з SettingsDto, тобто ті самі, що перевіряє сервіс.
  */
 public class SettingsView {

@@ -10,7 +10,7 @@ import ua.reva.activitymonitor.service.stats.event.EventVisitor;
  */
 public interface StatisticVisitor extends EventVisitor {
 
-    /** Які види подій потрібні цій статистиці (решту з бази не читаємо). */
+    /** Які види подій потрібні цій статистиці */
     Set<EventKind> requiredKinds();
 
     /** Формує звіт з накопичених даних. Викликається після обходу всіх подій. */

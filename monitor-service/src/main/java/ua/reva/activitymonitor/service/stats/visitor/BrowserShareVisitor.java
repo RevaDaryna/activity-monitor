@@ -12,8 +12,8 @@ import ua.reva.activitymonitor.service.stats.event.IdlePeriodEvent;
 import ua.reva.activitymonitor.service.stats.event.WindowSessionEvent;
 
 /**
- * ФВ-8: частка активного часу у веб-браузерах.
- * Частка рахується від АКТИВНОГО часу; простій показано окремим рядком і в частку не входить.
+ * Частка активного часу у веб-браузерах.
+ * Частка рахується від активного часу; простій показано окремим рядком і в частку не входить.
  */
 public class BrowserShareVisitor implements StatisticVisitor {
 

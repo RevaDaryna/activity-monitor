@@ -15,15 +15,9 @@ import ua.reva.activitymonitor.service.storage.ActivityRepository;
 /**
  * Облік активності користувача: сесії вікон, періоди простою, відкриття вікон.
  *
- * Метод tick() викликається приблизно раз на секунду. Система має два стани:
- *
- *  АКТИВНИЙ   - користувач присутній. Ведеться сесія поточного активного вікна;
- *               при перемиканні на інше вікно сесія закривається і відкривається нова.
- *  НЕАКТИВНИЙ - вводу немає довше порогу. Сесії вікон не ведуться, триває період простою.
- *
- * Ключове правило (ФВ-6): простій починається НЕ в момент, коли ми помітили перевищення порогу,
- * а в момент останнього вводу. Тому сесія вікна закривається саме цим моментом, і час,
- * коли користувача вже не було, не потрапляє в активний час роботи.
+ * Метод tick() викликається приблизно раз на секунду. Поки користувач активний, ведеться
+ * сесія поточного вікна, а при перемиканні на інше вікно відкривається нова. Якщо вводу
+ * немає довше порогу, сесії не ведуться, а записується період простою.
  */
 public class ActivityTracker {
 
@@ -35,7 +29,7 @@ public class ActivityTracker {
     /** Поріг простою. Змінюється командою UpdateSettingsTask; volatile, бо читається і з потоку API. */
     private volatile Duration idleThreshold;
 
-    // volatile: стан читає потік API (для показу в клієнті), а змінює потік планувальника.
+    // volatile: стан читає потік API, а змінює потік планувальника.
     private volatile boolean idle;
     private Long currentIdleId;
 
@@ -62,7 +56,7 @@ public class ActivityTracker {
         boolean userAbsent = sinceLastInput.compareTo(idleThreshold) >= 0;
 
         // Момент, з якого починається нова сесія. Зазвичай це "зараз", але якщо користувач
-        // щойно повернувся, сесія починається з моменту його першого вводу, а не з цього виклику.
+        // щойно повернувся, сесія починається з моменту його першого вводу
         Instant sessionStart = now;
 
         if (!idle && userAbsent) {
@@ -100,12 +94,10 @@ public class ActivityTracker {
         return idleThreshold;
     }
 
-    /** Новий поріг застосовується з наступного виклику tick(), без перезапуску (ФВ-7). */
+    /** Новий поріг застосовується з наступного виклику tick(), без перезапуску. */
     public void setIdleThreshold(Duration idleThreshold) {
         this.idleThreshold = idleThreshold;
     }
-
-    // ---------- Простій ----------
 
     private void startIdle(Instant lastInputAt) {
         closeCurrentSession(lastInputAt);
@@ -120,8 +112,6 @@ public class ActivityTracker {
         idle = false;
         System.out.println("[tracker] user returned at " + returnedAt);
     }
-
-    // ---------- Сесії вікон ----------
 
     private void trackActiveWindow(Instant at) {
         Optional<WindowInfo> active = windows.activeWindow();
@@ -152,9 +142,7 @@ public class ActivityTracker {
         currentWindow = null;
     }
 
-    // ---------- Відкриття вікон ----------
-
-    /** Порівнює список вікон із попереднім; нові дескриптори означають відкриття нових вікон (ФВ-5). */
+    /** Порівнює список вікон із попереднім; нові дескриптори означають відкриття нових вікон. */
     private void detectOpenedWindows(Instant now) {
         List<WindowInfo> current = windows.topLevelWindows();
         Set<Long> currentHandles = new HashSet<>();

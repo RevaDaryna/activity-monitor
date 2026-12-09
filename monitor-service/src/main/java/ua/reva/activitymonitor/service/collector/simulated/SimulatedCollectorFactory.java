@@ -16,7 +16,7 @@ import ua.reva.activitymonitor.service.collector.WindowInfo;
 
 /**
  * Конкретна фабрика: створює збирачі, які беруть дані з SimulatedEnvironment, а не з Windows.
- * Використовується в модульних тестах (НФВ-9) і для демонстрації без реального вводу.
+ * Використовується в модульних тестах і для демонстрації без реального вводу.
  */
 public class SimulatedCollectorFactory implements CollectorFactory {
 

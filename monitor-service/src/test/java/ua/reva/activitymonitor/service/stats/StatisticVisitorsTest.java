@@ -22,7 +22,6 @@ import ua.reva.activitymonitor.service.stats.visitor.StatisticVisitor;
 
 /**
  * Перевірка статистик на заздалегідь підготовлених подіях, без бази даних.
- * Час у UTC, тому зона для статистик теж UTC.
  */
 class StatisticVisitorsTest {
 
@@ -85,9 +84,7 @@ class StatisticVisitorsTest {
         assertTrue(new CpuByHourVisitor(UTC).toReport("-").rows().isEmpty());
     }
 
-    // ---------- Допоміжні методи ----------
-
-    /** Проводить відвідувача по всіх подіях: саме так це робить StatisticsService. */
+    /** Проводить відвідувача по всіх подіях*/
     private static ReportData run(StatisticVisitor visitor) {
         EVENTS.forEach(event -> event.accept(visitor));
         return visitor.toReport("test");

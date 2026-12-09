@@ -42,7 +42,7 @@ public class TableRenderer implements ReportRenderer<Node> {
 
     @Override
     public void series(String name, ChartKind kind, List<String> labels, List<Double> values) {
-        // Таблиця показує всі рядки; окремі серії не потрібні.
+        // Таблиця показує всі рядки
     }
 
     @Override

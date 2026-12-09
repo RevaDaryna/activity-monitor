@@ -7,7 +7,7 @@ import ua.reva.activitymonitor.ui.report.render.ChartKind;
 import ua.reva.activitymonitor.ui.report.render.ReportRenderer;
 
 /**
- * ФВ-8. Кругова діаграма: браузери і інші застосунки (частки активного часу).
+ * Кругова діаграма: браузери і інші застосунки (частки активного часу).
  * Рядок "Простій" показується в таблиці й CSV, але не на діаграмі: він не входить в активний час.
  */
 public class BrowserShareReport<R> extends Report<R> {

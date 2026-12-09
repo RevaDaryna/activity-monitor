@@ -17,11 +17,10 @@ import ua.reva.activitymonitor.common.report.ReportData;
 import ua.reva.activitymonitor.common.report.ReportType;
 
 /**
- * Клієнт локального API сервісу збору (споживач служби в архітектурі SOA).
+ * Клієнт локального API сервісу збору
  *
  * Решта інтерфейсу працює з цим класом і звичайними Java-об'єктами (StatusDto, ReportData),
- * нічого не знаючи про HTTP і JSON. Методи блокуючі, тому викликаються НЕ в потоці JavaFX
- * (див. Async).
+ * нічого не знаючи про HTTP і JSON. 
  */
 public class ApiClient {
 
@@ -68,8 +67,6 @@ public class ApiClient {
     public ReportData report(ReportType type, LocalDate from, LocalDate to) {
         return get(ApiPaths.REPORTS + type.id() + "?from=" + from + "&to=" + to, ReportData.class);
     }
-
-    // ---------- Допоміжні методи ----------
 
     private <T> T get(String path, Class<T> type) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + path))

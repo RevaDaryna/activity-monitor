@@ -13,7 +13,7 @@ import ua.reva.activitymonitor.service.collector.WindowInfo;
  *
  * Усі збирачі однієї SimulatedCollectorFactory читають стан саме з цього об'єкта.
  * Тому вони узгоджені: якщо тест "натискає клавішу", то і лічильник клавіш зростає,
- * і час від останнього вводу обнуляється. Саме таку узгодженість і забезпечує Abstract Factory.
+ * і час від останнього вводу обнуляється. 
  */
 public class SimulatedEnvironment {
 
@@ -29,8 +29,6 @@ public class SimulatedEnvironment {
     private final List<WindowInfo> windows = new ArrayList<>();
     private WindowInfo activeWindow;
     private long nextHandle = 1;
-
-    // ---------- Керування станом (викликають тести або демо) ----------
 
     /** Переводить годинник уперед, не створюючи вводу. Так моделюється відсутність користувача. */
     public synchronized void advance(Duration duration) {
@@ -67,8 +65,6 @@ public class SimulatedEnvironment {
     public synchronized void activate(WindowInfo window) {
         activeWindow = window;
     }
-
-    // ---------- Читання стану (викликають збирачі) ----------
 
     synchronized Instant now() {
         return now;

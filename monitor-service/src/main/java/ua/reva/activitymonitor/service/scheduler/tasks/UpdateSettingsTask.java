@@ -7,11 +7,9 @@ import ua.reva.activitymonitor.service.scheduler.MonitorTask;
 import ua.reva.activitymonitor.service.storage.SettingsRepository;
 
 /**
- * Команда: застосувати нові налаштування, отримані від клієнта через API (ФВ-7).
+ * Команда: застосувати нові налаштування, отримані від клієнта через API.
  *
- * API не змінює налаштування сам, а ставить цю команду в чергу планувальника.
- * Так запис у базу і зміна стану трекера відбуваються в тому самому потоці,
- * що й решта команд, без одночасного доступу.
+ * API не змінює налаштування сам, а ставить цю команду в чергу планувальника
  */
 public class UpdateSettingsTask implements MonitorTask {
 

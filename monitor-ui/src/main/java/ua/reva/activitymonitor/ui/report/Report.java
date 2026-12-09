@@ -9,10 +9,6 @@ import ua.reva.activitymonitor.ui.report.render.ReportRenderer;
 /**
  * Звіт - "абстракція" в патерні Bridge.
  *
- * Звіт вирішує, ЩО показати: усі рядки даних і які з них іти на графік і в якому вигляді.
- * ЯК це буде показано (графік, таблиця, CSV), вирішує renderer, отриманий у конструкторі.
- * Поле renderer і є "мостом" між двома ієрархіями: їх можна розширювати незалежно.
- *
  * @param <R> тип результату, який повертає renderer
  */
 public abstract class Report<R> {
@@ -35,8 +31,6 @@ public abstract class Report<R> {
 
     /** Кожен тип звіту сам вирішує, які дані показати на графіку і якого він виду. */
     protected abstract void describeChart(ReportData data);
-
-    // ---------- Допоміжні методи для підкласів ----------
 
     protected static List<String> labels(List<ReportRow> rows) {
         return rows.stream().map(ReportRow::label).toList();

@@ -17,7 +17,7 @@ import ua.reva.activitymonitor.ui.client.ApiClient;
 import ua.reva.activitymonitor.ui.client.ServiceLauncher;
 
 /**
- * Вкладка "Стан" (ФВ-14): поточне навантаження, активне вікно, стан користувача,
+ * Вкладка "Стан": поточне навантаження, активне вікно, стан користувача,
  * лічильники вводу за сьогодні і стан зв'язку з сервісом. Оновлюється кожні 2 секунди.
  */
 public class StatusView {
@@ -139,8 +139,7 @@ public class StatusView {
     }
 
     /**
-     * Українське записування чисел: тисячі через пробіл, дробова частина через кому (2 000; 9,9 %).
-     * Нерозривний пробіл не дає числу розірватися при перенесенні рядка.
+     * Записування чисел
      */
     private static String uk(String pattern, Object... args) {
         return String.format(Locale.ROOT, pattern, args).replace(',', '\u00A0').replace('.', ',');

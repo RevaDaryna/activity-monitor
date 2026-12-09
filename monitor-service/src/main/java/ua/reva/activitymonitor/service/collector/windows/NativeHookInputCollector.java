@@ -16,10 +16,10 @@ import ua.reva.activitymonitor.service.collector.InputCounts;
 /**
  * Лічильники клавіатури й миші через глобальні хуки JNativeHook.
  *
- * ПРИВАТНІСТЬ (НФВ-1): обробники подій клавіатури НЕ звертаються до об'єкта події,
+ * Обробники подій клавіатури не звертаються до об'єкта події,
  * тобто код клавіші чи символ ніколи не читаються. Ми лише збільшуємо лічильник.
  *
- * Рахуємо ВІДПУСКАННЯ клавіш, а не натискання: якщо клавішу затиснути, Windows надсилає
+ * Рахуємо відпускання клавіш, а не натискання: якщо клавішу затиснути, Windows надсилає
  * багато повторних "натискань", а відпускання завжди одне. Так одне фізичне натискання = 1.
  *
  * Події надходять в окремому потоці JNativeHook, а drainCounts() викликає планувальник
@@ -72,8 +72,6 @@ class NativeHookInputCollector implements InputCollector,
                 mouseDistance.getAndSet(0));
     }
 
-    // ---------- Клавіатура: параметр event навмисно не використовується ----------
-
     @Override
     public void nativeKeyPressed(NativeKeyEvent event) {
         // Не рахуємо: затиснута клавіша дає повторні натискання.
@@ -88,8 +86,6 @@ class NativeHookInputCollector implements InputCollector,
     public void nativeKeyTyped(NativeKeyEvent event) {
         // Не використовується: тут був би доступний символ, а ми його свідомо не читаємо.
     }
-
-    // ---------- Миша ----------
 
     @Override
     public void nativeMousePressed(NativeMouseEvent event) {

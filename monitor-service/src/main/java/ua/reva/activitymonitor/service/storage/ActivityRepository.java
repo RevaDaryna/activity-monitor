@@ -16,7 +16,7 @@ import java.util.Set;
  */
 public class ActivityRepository {
 
-    /** Процеси, які вважаються веб-браузерами (для звіту про частку часу в браузерах). */
+    /** Процеси, які вважаються веб-браузерами */
     private static final Set<String> BROWSERS = Set.of(
             "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "brave.exe", "vivaldi.exe");
 
@@ -91,8 +91,6 @@ public class ActivityRepository {
         update("UPDATE window_session SET end_ts = " + lastSample + " WHERE end_ts IS NULL");
         update("UPDATE idle_period SET end_ts = " + lastSample + " WHERE end_ts IS NULL");
     }
-
-    // ---------- Допоміжні методи ----------
 
     private long insertReturningId(String sql, Object... params) {
         try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
