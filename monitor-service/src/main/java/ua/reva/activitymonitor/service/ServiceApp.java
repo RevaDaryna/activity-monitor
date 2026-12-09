@@ -4,6 +4,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.net.BindException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -58,6 +60,12 @@ public final class ServiceApp {
         if (System.getProperty("jpackage.app-path") != null) {
             redirectOutputToLog();
         }
+        // Другий екземпляр сервісу (наприклад, з автозавантаження і з клієнта одночасно) не повинен
+        // нічого відкривати: він би закрив незавершені записи першого і дублював підрахунок.
+        AppConfig config = AppConfig.load();
+        if (!portIsFree(config.apiPort())) {
+            alreadyRunning(config.apiPort());
+        }
         boolean simulated = Arrays.asList(args).contains("--simulated");
 
         CollectorFactory factory = simulated
@@ -82,7 +90,6 @@ public final class ServiceApp {
         TaskJournal journal = new TaskJournal();
         TaskScheduler scheduler = new TaskScheduler(journal, clock);
 
-        AppConfig config = AppConfig.load();
         ApiServer api;
         try {
             api = new ApiServer(config.apiPort(), new ApiServer.Dependencies(
@@ -93,9 +100,9 @@ public final class ServiceApp {
                     clock, zone));
         } catch (BindException e) {
             // Порт зайнятий: найімовірніше, сервіс уже запущено (наприклад, з автозавантаження).
-            System.err.println("Port " + config.apiPort() + " is busy: the service is probably already running.");
             database.close();
             scheduler.stop();
+            alreadyRunning(config.apiPort());
             return;
         }
 
@@ -122,6 +129,20 @@ public final class ServiceApp {
             database.close();
             System.out.println("Service stopped");
         }));
+    }
+
+    private static boolean portIsFree(int port) {
+        try (ServerSocket socket = new ServerSocket(port, 1, InetAddress.getLoopbackAddress())) {
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Завершує процес повністю: інакше фонові потоки бібліотек могли б тримати його в пам'яті. */
+    private static void alreadyRunning(int port) {
+        System.err.println("Port " + port + " is busy: the service is probably already running.");
+        System.exit(0);
     }
 
     /**

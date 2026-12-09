@@ -1,4 +1,4 @@
-# Вимірювання власного навантаження сервісу збору (НФВ-2: у середньому <= 1 % CPU і <= 150 МБ RAM).
+﻿# Вимірювання власного навантаження сервісу збору (НФВ-2: у середньому <= 1 % CPU і <= 150 МБ RAM).
 #
 # Кожні 5 секунд записує для процесу ActivityMonitorService:
 #   - завантаження CPU у відсотках від УСІЄЇ потужності процесора (усіх ядер);
@@ -12,7 +12,8 @@
 param(
     [int]$Minutes = 30,
     [int]$IntervalSeconds = 5,
-    [string]$Output = "load-measurement.csv"
+    [string]$Output = "load-measurement.csv",
+    [int]$Port = 47800
 )
 
 $ErrorActionPreference = "Stop"
@@ -20,8 +21,13 @@ $processName = "ActivityMonitorService"
 $cores = [Environment]::ProcessorCount
 $samples = [math]::Floor($Minutes * 60 / $IntervalSeconds)
 
-$process = Get-Process -Name $processName -ErrorAction SilentlyContinue
-if (-not $process) { throw "Process $processName is not running" }
+# Міряємо саме той процес, що слухає порт API (на випадок, якщо запущено кілька копій).
+$listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $listener) { throw "Nothing listens on port $Port - is $processName running?" }
+$processId = $listener.OwningProcess
+$process = Get-Process -Id $processId
+$copies = @(Get-Process -Name $processName -ErrorAction SilentlyContinue).Count
+if ($copies -gt 1) { Write-Warning "$copies copies of $processName are running; measuring PID $processId (the one serving the API)" }
 
 Write-Host "Measuring $processName for $Minutes min ($samples samples, every $IntervalSeconds s, $cores logical CPUs)"
 $rows = @()
@@ -30,7 +36,7 @@ $previousTime = Get-Date
 
 for ($i = 1; $i -le $samples; $i++) {
     Start-Sleep -Seconds $IntervalSeconds
-    $process = Get-Process -Name $processName
+    $process = Get-Process -Id $processId
     $now = Get-Date
     $cpuSeconds = $process.TotalProcessorTime.TotalSeconds
     # Частка процесорного часу за інтервал, поділена на кількість ядер = % від усього процесора.
