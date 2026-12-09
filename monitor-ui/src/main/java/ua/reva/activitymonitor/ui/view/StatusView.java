@@ -1,5 +1,7 @@
 package ua.reva.activitymonitor.ui.view;
 
+import java.util.Locale;
+
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.geometry.Insets;
@@ -87,17 +89,17 @@ public class StatusView {
     private void show(StatusDto status) {
         requestInProgress = false;
         setConnection(true, "Сервіс збору працює");
-        cpu.setText(String.format("%.1f %%", status.cpuPercent()));
-        ram.setText(String.format("%,d МБ (%.1f %%)", status.ramUsedMb(), status.ramPercent()));
+        cpu.setText(uk("%.1f %%", status.cpuPercent()));
+        ram.setText(uk("%,d МБ (%.1f %%)", status.ramUsedMb(), status.ramPercent()));
         state.setText(status.idle() ? "Неактивний (простій)" : "Активний");
         state.getStyleClass().removeAll("ok", "warning");
         state.getStyleClass().add(status.idle() ? "warning" : "ok");
         window.setText(status.activeProcess() == null
                 ? "—"
                 : status.activeProcess() + " — " + status.activeTitle());
-        keys.setText(String.format("%,d", status.keyPressesToday()));
-        clicks.setText(String.format("%,d", status.mouseClicksToday()));
-        mouse.setText(String.format("%,d px", status.mouseDistanceToday()));
+        keys.setText(uk("%,d", status.keyPressesToday()));
+        clicks.setText(uk("%,d", status.mouseClicksToday()));
+        mouse.setText(uk("%,d px", status.mouseDistanceToday()));
     }
 
     private void showDisconnected(Throwable error) {
@@ -134,5 +136,13 @@ public class StatusView {
         Label label = new Label("—");
         label.getStyleClass().add("value");
         return label;
+    }
+
+    /**
+     * Українське записування чисел: тисячі через пробіл, дробова частина через кому (2 000; 9,9 %).
+     * Нерозривний пробіл не дає числу розірватися при перенесенні рядка.
+     */
+    private static String uk(String pattern, Object... args) {
+        return String.format(Locale.ROOT, pattern, args).replace(',', '\u00A0').replace('.', ',');
     }
 }
