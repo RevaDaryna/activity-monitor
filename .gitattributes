@@ -2,5 +2,7 @@
 * text=auto
 *.cmd text eol=crlf
 *.bat text eol=crlf
+# Inno Setup очікує кінці рядків Windows (CRLF).
+*.iss text eol=crlf
 *.png binary
 *.jar binary

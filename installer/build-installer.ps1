@@ -3,6 +3,10 @@
 #   powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 # Потрібно: JDK (з jpackage) і Inno Setup 6.
 # Результат: target\dist\ActivityMonitor-<версія>-setup.exe
+# Якщо на диску C мало місця, готовий інсталятор можна записати в іншу папку:
+#   powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -OutDir D:\ActivityMonitor-dist
+
+param([string]$OutDir = "")
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -35,10 +39,21 @@ Write-Host "    jpackage: application image with two launchers"
 if ($LASTEXITCODE -ne 0) { throw "jpackage failed" }
 
 Write-Host "4/4 Inno Setup"
-$iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-if (-not (Test-Path $iscc)) { $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" }
-if (-not (Test-Path $iscc)) { throw "Inno Setup 6 not found (ISCC.exe)" }
-& $iscc "/DAppVersion=$version" "/DSourceDir=$image\ActivityMonitor" "/O$dist" "installer\activity-monitor.iss"
+# Шукаємо компілятор Inno Setup у стандартних місцях встановлення (будь-якої версії) і в PATH.
+# Також перевіряємо корінь і "Program Files" кожного диска (якщо Inno Setup встановлено, наприклад, на D:).
+$candidates = @("${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe",
+                "$env:LOCALAPPDATA\Programs\Inno Setup*\ISCC.exe")
+foreach ($drive in (Get-PSDrive -PSProvider FileSystem)) {
+    $candidates += "$($drive.Root)Inno Setup*\ISCC.exe", "$($drive.Root)Program Files*\Inno Setup*\ISCC.exe"
+}
+$iscc = Get-ChildItem -Path $candidates -ErrorAction SilentlyContinue |
+    Select-Object -First 1 -ExpandProperty FullName
+if (-not $iscc) { $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source }
+if (-not $iscc) { throw "Inno Setup not found (ISCC.exe). Install it from https://jrsoftware.org" }
+Write-Host "    using $iscc"
+$out = if ($OutDir) { $OutDir } else { $dist }
+if (-not (Test-Path $out)) { New-Item -ItemType Directory -Path $out | Out-Null }
+& $iscc "/DAppVersion=$version" "/DSourceDir=$image\ActivityMonitor" "/O$out" "installer\activity-monitor.iss"
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
 
-Write-Host "Done: $dist\ActivityMonitor-$version-setup.exe"
+Write-Host "Done: $out\ActivityMonitor-$version-setup.exe"
